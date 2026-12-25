@@ -1,0 +1,27 @@
+# F-Droid repository signing keys & secrets (NEVER commit!)
+*.p12
+*.jks
+*.keystore
+*.key
+*.pem
+*secrets*.txt
+*.base64.txt
+
+# Generated / temporary outputs (built in GitHub Actions)
+_site/
+tmp/
+cache/
+unsigned/
+archive/
+repo/index*
+repo/entry*
+repo/diff/
+repo/icons*/
+repo/status/
+repo/tmp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

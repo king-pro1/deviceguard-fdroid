@@ -1,0 +1,19 @@
+# DeviceGuard F-Droid Repository Configuration
+# Replace REPLACE_WITH_GITHUB_PAGES_URL with your real URL, e.g.:
+#   repo_url: "https://<username>.github.io/<repo-name>/repo"
+# If left as the placeholder, the GitHub Actions workflow automatically
+# populates it from your GitHub repository owner and name.
+
+repo_url: "REPLACE_WITH_GITHUB_PAGES_URL"
+repo_name: "DeviceGuard F-Droid Repo"
+repo_icon: "icon.png"
+repo_description: >-
+  Official custom F-Droid repository for DeviceGuard — open-source Android MDM,
+  Repair Privacy Mode, and transparent opt-in location sharing.
+
+# Keep active release versions in repo/ (set >0 to move older APKs to archive/)
+archive_older: 0
+
+# Keystore settings (actual file & passwords are injected ONLY in CI from GitHub Secrets)
+keystore: "keystore.p12"
+repo_keyalias: "deviceguard-repo"

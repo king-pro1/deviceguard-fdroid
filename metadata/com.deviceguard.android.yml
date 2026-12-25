@@ -1,0 +1,38 @@
+Categories:
+  - Security
+  - System
+License: MIT
+AuthorName: Abhinav Kumar Singh
+WebSite: https://deviceguard-mdm-202612.web.app
+SourceCode: https://github.com/YOUR_USERNAME/deviceguard-android
+IssueTracker: https://github.com/YOUR_USERNAME/deviceguard-android/issues
+AutoName: DeviceGuard
+Summary: Owner-controlled Repair Privacy Mode, MDM policies & opt-in location tracking.
+Description: |-
+  DeviceGuard is a privacy-first, open-source Android Device Management (MDM)
+  and Repair Privacy platform for Android 10+ devices.
+
+  Key Features:
+  * Repair Privacy Mode (Device Owner): Temporarily suspend selected personal
+    apps before handing your phone to a technician while keeping personal data
+    preserved and cleanly restorable.
+  * Enterprise Policy Controls (Device Owner): USB transfer lock, account
+    change lock, app install/uninstall lock, Safe Mode block, camera toggle,
+    and remote screen lock via Android Enterprise DevicePolicyManager APIs.
+  * Honest Two-Tier Compatibility: Runs in Standard (Limited) Mode on any
+    Android 10+ phone without factory reset; activates full OS-level controls
+    when provisioned as Device Owner.
+  * Transparent Opt-In Location Sharing: Off by default, always displays a
+    visible foreground notification with one-tap Pause, and configurable
+    history retention.
+  * Self-Hostable & Open Source: Runs on the free Firebase Spark plan
+    (Authentication, Realtime Database Security Rules, and Hosting).
+
+  Privacy Note:
+  Uses a random UUIDv4 device ID (never IMEI or MAC). Never reads private
+  photos, SMS, contacts, or third-party app data. No ads or tracking SDKs.
+  Connects to the owner's Firebase backend and uses Google Play Services
+  Location when opt-in location sharing is enabled.
+
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1

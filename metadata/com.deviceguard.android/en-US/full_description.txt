@@ -1,0 +1,16 @@
+DeviceGuard is a privacy-first, open-source Android Device Management (MDM) and Repair Privacy platform designed for device owners who want secure control over their own Android 10+ devices.
+
+KEY FEATURES
+• Repair Privacy Mode (Device Owner): Temporarily suspend selected personal apps (Gallery, Photos, Files, Messaging, Email, Banking) before handing your phone to a technician — all personal data stays preserved and is restored cleanly afterward.
+• Enterprise Policy Controls (Device Owner): Block USB file transfers, lock account changes, prevent app install/uninstall, block Safe Mode bypass, toggle camera access, and remotely lock the device screen via documented Android Enterprise DevicePolicyManager APIs.
+• Honest Two-Tier Compatibility: Works in Standard (Limited) Mode on any Android 10+ phone without a factory reset. Full OS-level app suspension activates when provisioned as Device Owner.
+• Transparent Opt-In Location Sharing: Location sharing is off by default and always shows a visible Android foreground notification with a one-tap Pause button.
+• Secure Single-Use Pairing: Combines a 7-character Device Code with a separate 256-bit single-use Dashboard Access Credential stored as a SHA-256 capability proof.
+• Reboot-Safe Persistence: Device identity and enrollment are stored in Android Keystore-backed EncryptedSharedPreferences so restarting your phone never re-registers the device.
+• Self-Hostable & Open Source: Runs on the free Firebase Spark plan (Authentication, Realtime Database Security Rules, and Hosting).
+
+PRIVACY & TRANSPARENCY
+• Uses a random UUIDv4 device identifier — never IMEI, MAC address, or restricted hardware serials.
+• Never reads or exfiltrates private photos, messages, contacts, or third-party app data.
+• Never conceals location sharing or bypasses Android runtime permissions.
+• No advertisements, no tracking SDKs, no hidden background collection.

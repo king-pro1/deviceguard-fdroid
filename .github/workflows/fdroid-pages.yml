@@ -1,0 +1,228 @@
+name: Build & Deploy F-Droid Repo
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fdroid-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install fdroidserver and dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            fdroidserver \
+            apksigner \
+            aapt \
+            default-jre-headless \
+            python3-yaml \
+            python3-qrcode \
+            python3-pil
+          fdroid --version
+
+      - name: Validate required GitHub Secrets
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASS: ${{ secrets.FDROID_KEYSTORE_PASS }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEY_PASS: ${{ secrets.FDROID_KEY_PASS }}
+        run: |
+          missing=0
+          for var in FDROID_KEYSTORE_BASE64 FDROID_KEYSTORE_PASS FDROID_KEY_ALIAS FDROID_KEY_PASS; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing required secret: $var"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add all 4 secrets under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Decode keystore and prepare runtime config.yml
+        id: prep
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASS: ${{ secrets.FDROID_KEYSTORE_PASS }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEY_PASS: ${{ secrets.FDROID_KEY_PASS }}
+          GH_OWNER: ${{ github.repository_owner }}
+          GH_REPO: ${{ github.event.repository.name }}
+        run: |
+          printf '%s' "$FDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > keystore.p12
+          chmod 600 keystore.p12
+
+          # Extract SHA-256 certificate fingerprint (uppercase hex without colons)
+          FP=$(keytool -list -v -keystore keystore.p12 -storepass "$FDROID_KEYSTORE_PASS" -alias "$FDROID_KEY_ALIAS" \
+            | grep -i 'SHA256:' | head -n1 | sed 's/.*SHA256:[[:space:]]*//I' | tr -d ': ' | tr '[:lower:]' '[:upper:]')
+          if [ -z "$FP" ]; then
+            echo "::error::Failed to extract SHA-256 fingerprint from keystore.p12"
+            rm -f keystore.p12
+            exit 1
+          fi
+          echo "fingerprint=$FP" >> "$GITHUB_OUTPUT"
+
+          # Resolve Pages URL safely and write runtime config.yml with chmod 600
+          PAGES_BASE="https://${GH_OWNER}.github.io/${GH_REPO}"
+          export PAGES_BASE
+          REPO_URL=$(python3 - <<'PY'
+          import os, yaml
+          with open("config.yml", "r", encoding="utf-8") as f:
+              cfg = yaml.safe_load(f) or {}
+          repo_url = str(cfg.get("repo_url", "")).strip()
+          if not repo_url or "REPLACE_WITH_GITHUB_PAGES_URL" in repo_url:
+              repo_url = os.environ["PAGES_BASE"] + "/repo"
+          cfg["repo_url"] = repo_url
+          cfg["keystore"] = "keystore.p12"
+          cfg["repo_keyalias"] = os.environ["FDROID_KEY_ALIAS"]
+          cfg["keystorepass"] = os.environ["FDROID_KEYSTORE_PASS"]
+          cfg["keypass"] = os.environ["FDROID_KEY_PASS"]
+          with open("config.yml", "w", encoding="utf-8") as f:
+              yaml.safe_dump(cfg, f, sort_keys=False)
+          print(repo_url)
+          PY
+          )
+          chmod 600 config.yml
+          FDROID_URI="${REPO_URL#https://}"
+          FDROID_URI="fdroidrepos://${FDROID_URI}?fingerprint=${FP}"
+          echo "repo_url=$REPO_URL" >> "$GITHUB_OUTPUT"
+          echo "fdroid_uri=$FDROID_URI" >> "$GITHUB_OUTPUT"
+          echo "pages_base=$PAGES_BASE" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed F-Droid repository index
+        run: |
+          fdroid update --pretty
+          ls -la repo/
+
+      - name: Remove keystore from runner workspace
+        if: always()
+        run: |
+          rm -f keystore.p12
+
+      - name: Generate static Pages site, QR code, and landing page
+        env:
+          REPO_URL: ${{ steps.prep.outputs.repo_url }}
+          FDROID_URI: ${{ steps.prep.outputs.fdroid_uri }}
+          FINGERPRINT: ${{ steps.prep.outputs.fingerprint }}
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp -r repo _site/repo
+          if [ -f icon.png ]; then cp icon.png _site/icon.png; fi
+          touch _site/.nojekyll
+
+          python3 - <<'PY'
+          import os, html, qrcode
+
+          repo_url = os.environ["REPO_URL"]
+          fdroid_uri = os.environ["FDROID_URI"]
+          fingerprint = os.environ["FINGERPRINT"]
+
+          qr = qrcode.QRCode(border=2, box_size=8)
+          qr.add_data(fdroid_uri)
+          qr.make(fit=True)
+          qr.make_image(fill_color="#0f172a", back_color="#ffffff").save("_site/qr.png")
+
+          page = f"""<!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>DeviceGuard — F-Droid Repository</title>
+            <link rel="icon" href="icon.png" />
+            <style>
+              :root {{ color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }}
+              body {{ margin: 0; padding: 32px 16px; background: #f8fafc; color: #0f172a; }}
+              .card {{ max-width: 640px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; }}
+              .head {{ display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }}
+              .head img {{ width: 52px; height: 52px; border-radius: 12px; }}
+              h1 {{ margin: 0; font-size: 1.35rem; }}
+              p {{ color: #475569; line-height: 1.5; margin: 8px 0 16px; }}
+              .btn {{ display: inline-block; background: #1d4ed8; color: #fff; text-decoration: none; font-weight: 600; padding: 10px 18px; border-radius: 8px; margin-right: 8px; }}
+              .btn.sec {{ background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }}
+              .qr {{ margin: 20px 0; text-align: center; }}
+              .qr img {{ width: 220px; height: 220px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; background: #fff; }}
+              code, pre {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; }}
+              pre {{ background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; overflow-x: auto; word-break: break-all; white-space: pre-wrap; }}
+              .label {{ font-size: 0.78rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; margin-top: 16px; }}
+              @media (prefers-color-scheme: dark) {{
+                body {{ background: #0f172a; color: #f8fafc; }}
+                .card {{ background: #1e293b; border-color: #334155; }}
+                p, .label {{ color: #94a3b8; }}
+                pre {{ background: #0f172a; border-color: #334155; color: #e2e8f0; }}
+                .btn.sec {{ background: #334155; color: #f8fafc; border-color: #475569; }}
+              }}
+            </style>
+          </head>
+          <body>
+            <main class="card">
+              <div class="head">
+                <img src="icon.png" alt="DeviceGuard icon" />
+                <div>
+                  <h1>DeviceGuard F-Droid Repo</h1>
+                  <div style="color:#64748b;font-size:0.9rem;">com.deviceguard.android · MIT Open Source</div>
+                </div>
+              </div>
+              <p>Add this custom repository to the F-Droid Android app to install and receive signed updates for DeviceGuard.</p>
+              <a class="btn" href="{html.escape(fdroid_uri)}">Add to F-Droid</a>
+              <a class="btn sec" href="repo/com.deviceguard.android_1.apk">Download APK (v1.0.0)</a>
+              <div class="qr">
+                <img src="qr.png" alt="Scan with F-Droid app" />
+                <div style="font-size:0.85rem;color:#64748b;margin-top:6px;">Scan with F-Droid app or phone camera</div>
+              </div>
+              <div class="label">Repository URL</div>
+              <pre>{html.escape(repo_url)}</pre>
+              <div class="label">SHA-256 Certificate Fingerprint</div>
+              <pre>{html.escape(fingerprint)}</pre>
+            </main>
+          </body>
+          </html>
+          """
+          with open("_site/index.html", "w", encoding="utf-8") as f:
+              f.write(page)
+          PY
+
+      - name: Write job summary
+        env:
+          REPO_URL: ${{ steps.prep.outputs.repo_url }}
+          FDROID_URI: ${{ steps.prep.outputs.fdroid_uri }}
+          FINGERPRINT: ${{ steps.prep.outputs.fingerprint }}
+        run: |
+          {
+            echo "### DeviceGuard F-Droid Repository Built"
+            echo ""
+            echo "- **Repo URL:** \`${REPO_URL}\`"
+            echo "- **Deep Link:** \`${FDROID_URI}\`"
+            echo "- **SHA-256 Fingerprint:** \`${FINGERPRINT}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

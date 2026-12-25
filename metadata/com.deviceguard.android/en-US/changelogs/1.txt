@@ -1,0 +1,7 @@
+• Initial public release of DeviceGuard (v1.0.0).
+• Zero-cost Firebase Spark architecture (Auth + Realtime Database Rules + Hosting).
+• Repair Privacy Mode with deterministic pre-repair snapshot restoration.
+• Opt-in live location sharing and history retention cleanup.
+• Device Owner remote Lock Screen and Camera policy controls.
+• Guided post-link Permission Setup with live auto-refresh on return from Settings.
+• QR JSON pairing support and instant in-memory app inventory caching.
