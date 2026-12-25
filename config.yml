@@ -4,7 +4,7 @@
 # If left as the placeholder, the GitHub Actions workflow automatically
 # populates it from your GitHub repository owner and name.
 
-repo_url: "REPLACE_WITH_GITHUB_PAGES_URL"
+repo_url: "https://king-pro1.github.io/deviceguard-fdroid/repo"
 repo_name: "DeviceGuard F-Droid Repo"
 repo_icon: "icon.png"
 repo_description: >-
